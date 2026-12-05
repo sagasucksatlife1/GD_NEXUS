@@ -35,6 +35,19 @@ curl -X POST localhost:8000/api/control/start
 python scripts/export.py --out ../nexus-frontend/public/data --csi
 ```
 
+## v2: what changed and why
+
+| Problem | Fix |
+|---|---|
+| ~91% of deaths were runtime errors (an 8B model writing pandas) | `nexus/qlib.py` tested causal helper library; agents write only the idea. Deterministic source auto-fix (`fillna(method=)`, `np.NaN`, `applymap`, freq `M`->`ME`) and output sanitiser (reindex, NaN->0, clip gross) before any LLM repair. Few-shot examples of passing code in every prompt. Separate, stronger repair model (`NEXUS_REPAIR_MODEL`). |
+| Random search, no memory | Evolution: ~50% mutate a near-miss (ran, Sharpe >= 0.3), ~30% combine with a validated reference, ~20% new. Recent failure digest fed back into the prompt. Every child is a trial in the Deflated Sharpe. |
+| Thin inputs | FRED macro panel (VIX, 10y/2y/3m yields, 10y-2y curve, HY/IG spreads, broad USD, WTI, 10y breakeven, Fed funds), lagged one day, as optional 2nd argument `generate_signals(prices, macro)`. |
+| Backtests not tradeable | One-day execution delay, volatility-scaled costs, 50bp/yr borrow on shorts, turnover cap (60x/yr) and minimum holding period (3 days) gates, `scripts/paper_track.py` forward paper trading. |
+| Hunting for one great strategy | Book gates: reject > 0.7 correlation with a book member; admit a standalone near-miss (Sharpe >= 0.3, positive alpha) if it raises the inverse-vol book Sharpe by >= 0.05. Holdout still required. |
+| — | New agent **M12 literature_replicator**: implements 24 widely cited published models (`nexus/agents/catalog.py`) faithfully and tests them under the same gates. Add more in `data/catalog_extra.json`. |
+
+All thresholds are env-overridable in `nexus/config.py`.
+
 ## Overnight run (macOS) with the reference book
 
 ```bash
@@ -48,7 +61,7 @@ python scripts/export.py --out ../frontend/public/data --csi
 ```
 
 Agents: M6 stat-arb, M8 ML ensemble, M9 regime switch (CSI universe), M10 lead-lag network (M8 stocks),
-M11 behavioural anomalies (M8 stocks). REF = reference book (`reference/*.py`), tagged `source: "reference"`,
+M11 behavioural anomalies (M8 stocks), M12 literature replicator (per-model universe). REF = reference book (`reference/*.py`), tagged `source: "reference"`,
 never presented as agent output. All use data the loop already downloads; no new data sources.
 
 ## Porting your old code

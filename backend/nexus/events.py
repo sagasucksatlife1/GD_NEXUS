@@ -7,8 +7,8 @@ Event shape (frozen):
   "strategy_id": str,          # == lineage_root (versions tracked via "version")
   "lineage_root": str,
   "version": int,
-  "agent": "M6" | "M8" | "M9" | "M10" | "M11" | "REF",
-  "event_type": "generated" | "sandbox_reject" | "diagnosis" | "patch" | "rebacktest" | "verdict",
+  "agent": "M6" | "M8" | "M9" | "M10" | "M11" | "M12" | "REF",
+  "event_type": "generated" | "sandbox_reject" | "diagnosis" | "patch" | "rebacktest" | "verdict" | "paper",
   "payload": {...}             # only the fields relevant to event_type
 }
 """
@@ -20,7 +20,7 @@ from collections import Counter, OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 
-EVENT_TYPES = ("generated", "sandbox_reject", "diagnosis", "patch", "rebacktest", "verdict")
+EVENT_TYPES = ("generated", "sandbox_reject", "diagnosis", "patch", "rebacktest", "verdict", "paper")
 ERROR_TYPES = ("syntax", "runtime", "lookahead", "risk_limit", "perf_bar")
 VERDICTS = ("VALIDATED", "REJECTED", "RETRY", "DEAD")
 

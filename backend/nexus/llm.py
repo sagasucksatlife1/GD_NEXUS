@@ -23,9 +23,9 @@ class OllamaLLM:
     def __init__(self, cfg=CONFIG):
         self.cfg = cfg
 
-    def chat(self, system: str, user: str, temperature: float) -> str:
+    def chat(self, system: str, user: str, temperature: float, model: str | None = None) -> str:
         body = json.dumps({
-            "model": self.cfg.ollama_model,
+            "model": model or self.cfg.ollama_model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "think": False,
@@ -41,8 +41,11 @@ class OllamaLLM:
         try:
             with urllib.request.urlopen(f"{self.cfg.ollama_url}/api/tags", timeout=3) as r:
                 models = [m["name"] for m in json.loads(r.read()).get("models", [])]
-            return {"ok": self.cfg.ollama_model in models, "backend": "ollama",
-                    "model": self.cfg.ollama_model, "available": models}
+            want = {self.cfg.ollama_model, self.cfg.repair_model or self.cfg.ollama_model}
+            missing = sorted(m for m in want if m not in models)
+            return {"ok": not missing, "backend": "ollama", "model": self.cfg.ollama_model,
+                    "repair_model": self.cfg.repair_model or self.cfg.ollama_model, "available": models,
+                    **({"error": f"not pulled: {', '.join(missing)} (run: ollama pull {missing[0]})"} if missing else {})}
         except (urllib.error.URLError, OSError) as e:
             return {"ok": False, "backend": "ollama", "model": self.cfg.ollama_model, "error": str(e)}
 
@@ -92,7 +95,7 @@ class MockLLM:
     def __init__(self, seed: int = 11):
         self.rng = random.Random(seed)
 
-    def chat(self, system: str, user: str, temperature: float) -> str:
+    def chat(self, system: str, user: str, temperature: float, model: str | None = None) -> str:
         if "REPAIR TASK" in user:
             code = _M6_FIXED if "spread" in user else _M8_FIXED
             if "LookAhead" in user:

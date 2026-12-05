@@ -179,3 +179,50 @@ def synthetic_prices(tickers: list[str], start: str, seed: int = 7) -> pd.DataFr
             ou[t] = ou[t - 1] * 0.97 + rng.normal(0, 0.01)
         logp[:, j + 1] = logp[:, j] + ou + 0.05
     return pd.DataFrame(np.exp(logp), index=idx, columns=tickers)
+
+
+# ------------------------------------------------------------------ macro (FRED, no API key)
+MACRO_SERIES = {
+    "VIX": "VIXCLS", "UST10Y": "DGS10", "UST2Y": "DGS2", "UST3M": "DGS3MO", "CURVE_10Y2Y": "T10Y2Y",
+    "HY_SPREAD": "BAMLH0A0HYM2", "IG_SPREAD": "BAMLC0A0CM", "USD_BROAD": "DTWEXBGS", "WTI": "DCOILWTICO",
+    "BREAKEVEN_10Y": "T10YIE", "FED_FUNDS": "DFF",
+}
+
+
+def _fred(series_id: str, start: str) -> pd.Series:
+    import io
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}"
+    txt = _get(url, 30).decode("utf-8", "replace")
+    df = pd.read_csv(io.StringIO(txt))
+    df.columns = ["date", "value"]
+    s = pd.to_numeric(df["value"], errors="coerce")
+    s.index = pd.to_datetime(df["date"])
+    return s.dropna()
+
+
+def load_macro(cfg=CONFIG) -> pd.DataFrame | None:
+    """Daily macro levels from FRED, cached. Shifted ONE business day so every value was published by the
+    close it is used at. Returns None if nothing could be fetched and no cache exists (strategies then get
+    macro=None)."""
+    if cfg.synthetic or not cfg.use_macro:
+        return None
+    cfg.ensure_dirs()
+    cache = cfg.cache_dir / "MACRO.pkl"
+    if cache.exists():
+        age_days = (pd.Timestamp.now().timestamp() - cache.stat().st_mtime) / 86400
+        if age_days < cfg.cache_days:
+            return pd.read_pickle(cache)
+    cols = {}
+    for name, sid in MACRO_SERIES.items():
+        try:
+            cols[name] = _fred(sid, cfg.start_date)
+        except Exception as e:  # noqa: BLE001
+            print(f"[macro] {name} ({sid}) failed: {str(e)[:120]}", flush=True)
+    if not cols:
+        return pd.read_pickle(cache) if cache.exists() else None
+    idx = pd.bdate_range(cfg.start_date, pd.Timestamp.today().normalize())
+    mac = pd.DataFrame(cols).sort_index().reindex(idx.union(pd.DataFrame(cols).index)).ffill().reindex(idx)
+    mac = mac.shift(1)  # publication lag: use yesterday's print
+    mac.to_pickle(cache)
+    print(f"[macro] {len(cols)}/{len(MACRO_SERIES)} series cached", flush=True)
+    return mac

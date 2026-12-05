@@ -32,7 +32,8 @@ function statsTable(st, title) {
     ["Sharpe", n(st.sharpe)], ["Deflated Sharpe", n(st.dsr, 3)], ["Ann. return", p(st.ann_ret)], ["Ann. vol", p(st.ann_vol)],
     ["Max drawdown", p(st.maxdd)], ["Split-half Sharpe", (st.split_half || []).map((x) => n(x)).join(" / ") || "—"],
     ["Beta", n(st.beta)], ["Alpha (ann.)", p(st.alpha_ann)], ["Alpha t-stat", n(st.alpha_t)],
-    ["Turnover (ann.)", n(st.turnover_ann, 1)], ["Avg gross", n(st.avg_gross)], ["Trials counted", st.n_trials ?? "—"],
+    ["Turnover (ann.)", n(st.turnover_ann, 1)], ["Avg holding (days)", n(st.holding_days, 1)], ["Cost drag (ann.)", p(st.cost_drag_ann)],
+    ["Avg gross", n(st.avg_gross)], ["Execution delay (days)", st.exec_lag ?? "0"], ["Trials counted", st.n_trials ?? "—"],
     ["Window", `${st.start || "?"} → ${st.end || "?"}`],
   ];
   return `<table class="stats"><caption>${esc(title)}</caption>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
@@ -50,6 +51,7 @@ function versionHtml(V) {
   return `
   <div class="version">
     <h4>Version ${V.version} <span class="vs vs-${esc(V.status)}">${esc(V.status)}</span></h4>
+    ${V.autofix?.length ? `<div class="diag" style="border-color:#0891b2;background:#ecfeff"><b>Automatic fixes applied (no LLM repair used):</b> ${esc(V.autofix.join(", "))}</div>` : ""}
     ${e ? `<div class="err"><b>Error (${esc(e.type)}${e.line ? `, line ${e.line}` : ""}):</b> ${esc(e.message)}</div>` : ""}
     ${V.traceback ? `<details><summary>Full traceback</summary><pre>${esc(V.traceback)}</pre></details>` : ""}
     ${V.diagnosis ? `<div class="diag"><b>Diagnosis (repair agent):</b> ${esc(V.diagnosis)}</div>` : ""}
@@ -76,6 +78,9 @@ function lineageHtml(L, i) {
       <span>${L.attempts} version(s)</span><span>created ${esc(L.created_at)}</span><span>updated ${esc(L.updated_at)}</span>
       <span class="id">${esc(L.id)}</span>
     </div>
+    ${L.origin ? `<div class="meta" style="margin-top:6px"><span class="tag">origin: ${esc(L.origin.mode)}</span>${L.origin.parent ? `<span>parent ${esc(L.origin.parent)}${L.origin.parent_sharpe != null ? ` (Sharpe ${n(L.origin.parent_sharpe)})` : ""}</span>` : ""}${L.origin.citation ? `<span>replicates: ${esc(L.origin.citation)}</span>` : ""}${L.origin.universe ? `<span>universe ${esc(L.origin.universe)}</span>` : ""}</div>` : ""}
+    ${L.admission ? `<div class="diag" style="border-color:#059669;background:#ecfdf5"><b>Admitted as ${esc(L.admission.as)}</b>${L.admission.corr != null ? `; max correlation with book ${n(L.admission.corr)}` : ""}${L.admission.before != null ? `; book Sharpe ${n(L.admission.before)} → ${n(L.admission.after)}` : ""}${L.admission.standalone ? `<br>Standalone result: ${esc(L.admission.standalone)}` : ""}</div>` : ""}
+    ${L.paper ? `<div class="diag" style="border-color:#d97706;background:#fffbeb"><b>Paper trading: ${esc(L.paper.status)}</b>, ${L.paper.days} trading days since ${esc(L.paper.since)}; return/yr ${p(L.paper.stats?.ann_ret)}, Sharpe ${n(L.paper.stats?.sharpe)}, max DD ${p(L.paper.stats?.maxdd)}</div>` : ""}
     <h3>Thesis</h3><p class="thesis">${esc(L.thesis || "(none recorded)")}</p>
     ${L.cause_of_death ? `<div class="death"><b>Cause of death:</b> ${esc(L.cause_of_death)}</div>` : ""}
     ${L.versions.map(versionHtml).join("")}

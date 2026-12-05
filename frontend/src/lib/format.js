@@ -46,12 +46,14 @@ export const AGENT = {
          philosophy: "News reaches leaders first. Trade the followers before they catch up." },
   M11: { name: "behavioral_anchor", method: "Anchoring & Attention Anomalies", color: "#f472b6",
          philosophy: "52-week-high anchoring, lottery demand, frog-in-the-pan: trade the biases that persist." },
+  M12: { name: "literature_replicator", method: "Published Models, Tested Honestly", color: "#a3e635",
+         philosophy: "No new ideas: take the most cited published models and find out whether the edge survives honest testing." },
   REF: { name: "reference_book", method: "Published strategies (not agent output)", color: "#10b981",
          philosophy: "Well-known published methods, run through the same sandbox and holdout, as the base book." },
 };
 
 /** LLM agents (generate strategies). REF is the reference book and is not an agent. */
-export const AGENT_CODES = ["M6", "M8", "M9", "M10", "M11"];
+export const AGENT_CODES = ["M6", "M8", "M9", "M10", "M11", "M12"];
 export const ALL_AGENTS = [...AGENT_CODES, "REF"];
 
 export const COLUMNS = [

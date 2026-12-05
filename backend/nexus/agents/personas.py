@@ -24,6 +24,53 @@ Respond in exactly this format and nothing else:
 """
 
 
+FEW_SHOT = '''
+Examples of code that PASSES the sandbox (style to copy: helpers do the plumbing, you write the idea):
+
+Example 1 (cross-sectional, closes only):
+```python
+import pandas as pd
+from qlib import *
+
+def generate_signals(prices: pd.DataFrame) -> pd.DataFrame:
+    score = momentum(prices, 252, 21) / rolling_vol(prices, 63)   # risk-adjusted 12-1 momentum
+    weights = long_short(score, quantile=0.2, gross=1.0)        # dollar-neutral quintiles
+    weights = hold_on_rebalance(weights, "M")                    # trade monthly, not daily
+    return clean(weights, prices)
+```
+
+Example 2 (uses macro data as a regime filter):
+```python
+import pandas as pd
+from qlib import *
+
+def generate_signals(prices, macro):
+    w = pd.DataFrame(0.0, index=prices.index, columns=prices.columns)
+    if macro is None or "SPY" not in prices.columns or "TLT" not in prices.columns:
+        return clean(w, prices)
+    spread = macro["HY_SPREAD"]
+    stress = spread > spread.rolling(63, min_periods=20).mean()   # credit deteriorating
+    w["SPY"] = (~stress).astype(float)
+    w["TLT"] = stress.astype(float)
+    return clean(hold_on_rebalance(w, "W"), prices)
+```
+
+Example 3 (a validated reference strategy, plain pandas):
+```python
+import pandas as pd
+
+def generate_signals(prices: pd.DataFrame) -> pd.DataFrame:
+    ma = prices.rolling(200, min_periods=200).mean()
+    up = (prices > ma) & ma.notna()
+    out = pd.DataFrame(0.0, index=prices.index, columns=prices.columns)
+    out["SPY"] = up["SPY"].astype(float)
+    out["GLD"] = (up["GLD"] & ~up["SPY"]).astype(float)
+    fri = prices.index.to_series().dt.dayofweek == 4
+    return out.where(fri).ffill().fillna(0.0)
+```
+'''
+
+
 @dataclass
 class Agent:
     code: str            # "M6" | "M8"
@@ -32,14 +79,15 @@ class Agent:
     persona_prompt: str
 
     def system_prompt(self) -> str:
-        return f"{self.persona_prompt.strip()}\n\n{CONTRACT}\n{OUTPUT_FORMAT}"
+        return f"{self.persona_prompt.strip()}\n\n{CONTRACT}\n{FEW_SHOT}\n{OUTPUT_FORMAT}"
 
-    def user_prompt(self, tickers: list[str], recent: list[str]) -> str:
+    def user_prompt(self, tickers: list[str], recent: list[str], extra: str = "", task: str = "") -> str:
         avoid = "\n".join(f"- {r}" for r in recent) or "- (none yet)"
         return (f"Universe: {', '.join(tickers)}\n"
-                f"Research data: daily closes.\n\n"
-                f"Strategies you already proposed (do NOT repeat them, explore a different variant):\n{avoid}\n\n"
-                f"Propose ONE new strategy now.")
+                f"Research data: daily closes, plus the optional `macro` panel (2nd argument).\n\n"
+                f"Strategies you already proposed (do NOT repeat them):\n{avoid}\n\n"
+                f"{extra}\n"
+                f"{task or 'Propose ONE new strategy now.'}")
 
     def parse(self, text: str) -> dict:
         name = tag(text, "name") or f"{self.code.lower()}-strategy"
@@ -147,4 +195,22 @@ The thesis must name the behavioural bias and what would show it has been arbitr
 """,
 )
 
-AGENTS = {"M6": M6, "M8": M8, "M9": M9, "M10": M10, "M11": M11}
+M12 = Agent(
+    code="M12",
+    title="literature_replicator · Published Models, Tested Honestly",
+    universe="CSI",   # overridden per catalogue entry
+    persona_prompt="""
+You are Model 12 — literature_replicator. You do NOT invent strategies. You take one well-known, published
+trading model (given to you with its citation and rule) and implement it as FAITHFULLY as the available data
+allows, so the lab can find out whether the published edge survives honest testing: causal data only,
+transaction costs, one-day execution delay, and a sealed 2022+ holdout.
+Rules:
+- Follow the published rule. Where the data forces a deviation (e.g. no fundamentals, a smaller universe),
+  choose the closest faithful proxy and say so in the thesis.
+- Never add parameters that are not in the published rule, and never tune numbers.
+- The <name> must be the catalogue id given to you, and the thesis must start with the citation, then state
+  the economic mechanism, then what would falsify it.
+""",
+)
+
+AGENTS = {"M6": M6, "M8": M8, "M9": M9, "M10": M10, "M11": M11, "M12": M12}

@@ -15,6 +15,7 @@ export const NAV = [
   { to: "/terminal/agents/M9", label: "M9 regime switch", icon: "agent", key: "m9" },
   { to: "/terminal/agents/M10", label: "M10 lead-lag", icon: "agent", key: "m10" },
   { to: "/terminal/agents/M11", label: "M11 behavioural", icon: "agent", key: "m11" },
+  { to: "/terminal/agents/M12", label: "M12 literature", icon: "agent", key: "m12" },
   { group: "Markets" },
   { to: "/terminal/observatory", label: "Observatory", icon: "eye", key: "observatory" },
   { to: "/terminal/portfolio", label: "Portfolio", icon: "chart", key: "portfolio" },

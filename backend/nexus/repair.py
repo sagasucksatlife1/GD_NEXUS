@@ -15,6 +15,11 @@ Rules:
 - LookAhead errors: remove every use of future data (center=True, bfill, shift(-k), full-sample fits,
   full-sample normalisation, fitting a model on the whole history). Use trailing/expanding windows.
 - Runtime/Contract errors: return a DataFrame with the exact prices.index, zeros for no position, no NaN.
+  Prefer replacing hand-written plumbing with the tested helpers (`from qlib import *`) and end with
+  `return clean(weights, prices)`. Mechanical fixes (fillna(method=), np.NaN, NaN->0, reindexing,
+  clipping gross) are already applied automatically: if you see one of those, the real bug is elsewhere.
+- RiskLimit turnover / holding-period errors: trade less often (qlib.hold_on_rebalance(w, "W" or "M")),
+  smooth the signal (ema), or add a no-trade band. Do not change the idea.
 - PerfBar errors: you may improve the CONSTRUCTION (hedging, sizing, exits, orthogonalisation) in the
   spirit of the thesis. Do NOT grid-search or tune parameters to the backtest. Every attempt is counted
   as a trial and penalised by the Deflated Sharpe Ratio, and a sealed holdout decides the final verdict.
@@ -62,7 +67,7 @@ def unified_diff(old: str, new: str, old_v: int, new_v: int) -> str:
 
 def repair(llm, cfg, thesis, code, error, traceback, stats, attempt) -> dict:
     user = build_repair_prompt(thesis, code, error, traceback, stats, attempt, cfg.max_attempts)
-    text = llm.chat(REPAIR_SYSTEM, user, cfg.repair_temperature)
+    text = llm.chat(REPAIR_SYSTEM, user, cfg.repair_temperature, model=cfg.repair_model or None)
     return {
         "diagnosis": tag(text, "diagnosis") or "(repair agent returned no diagnosis)",
         "code": extract_code(text),

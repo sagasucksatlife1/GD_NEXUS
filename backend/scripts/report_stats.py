@@ -48,6 +48,19 @@ def main():
         print(f"  {a:<6}{x['lineages']:>9}{x['versions']:>9}{x['rejections']:>9}{x['validated']:>7}{x['dead']:>6}  "
               f"{x['failure_taxonomy']}")
 
+    gen = {e["lineage_root"]: e["payload"] for e in ev if e["event_type"] == "generated" and e["version"] == 1}
+    modes = Counter(p.get("mode", "new (v1 loop)") for lid, p in gen.items() if lins.get(lid, {}).get("agent") != "REF")
+    if modes:
+        print("\n[Evolution] generations by mode -> validated")
+        for m, c in modes.most_common():
+            v = sum(1 for lid, p in gen.items() if p.get("mode", "new (v1 loop)") == m and lins[lid]["status"] == "VALIDATED")
+            print(f"  {m:<16} {c:>4} generated  {v:>3} validated")
+    fixes = Counter(f for e in ev for f in (e["payload"].get("autofix") or []) if e["event_type"] in ("rebacktest", "sandbox_reject"))
+    if fixes:
+        print(f"  automatic (non-LLM) fixes applied: {dict(fixes)}")
+    adm = Counter(e["payload"].get("admitted_as") for e in ev if e["event_type"] == "verdict" and e["payload"].get("admitted_as"))
+    if adm:
+        print(f"  admitted as: {dict(adm)}")
     print("\n[Table 7.2] Rejections by failure type")
     tot = sum(s["failure_taxonomy"].values()) or 1
     for k, v in sorted(s["failure_taxonomy"].items(), key=lambda kv: -kv[1]):

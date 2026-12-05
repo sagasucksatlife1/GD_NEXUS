@@ -212,9 +212,9 @@ function Agents() {
   return (
     <section className="sec">
       <div className="sec-inner">
-        <div className="sec-kicker">Five agents, five ways of thinking</div>
-        <h2>Mispricing, machine learning, regimes, information flow and behavioural bias.</h2>
-        <p className="lede">All five run locally on an open model. None is trusted: everything they write goes through the same sandbox.</p>
+        <div className="sec-kicker">Six agents, six ways of thinking</div>
+        <h2>Mispricing, machine learning, regimes, information flow, behavioural bias, and the published literature.</h2>
+        <p className="lede">All six run locally on an open model. None is trusted: everything they write goes through the same sandbox.</p>
         <div className="grid g2" style={{ marginTop: 34, gap: 18 }}>
           {card("M6", <SpreadSchematic />)}
           {card("M8", <OrthoSchematic />)}
@@ -223,6 +223,9 @@ function Agents() {
           {card("M9", null)}
           {card("M10", null)}
           {card("M11", null)}
+        </div>
+        <div className="grid g3" style={{ marginTop: 18, gap: 18 }}>
+          {card("M12", null)}
         </div>
       </div>
     </section>

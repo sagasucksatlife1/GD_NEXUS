@@ -36,12 +36,14 @@ class Config:
     ollama_model: str = _env("NEXUS_MODEL", "qwen3:8b")
     llm_temperature: float = _env("NEXUS_TEMP", 0.7)
     repair_temperature: float = _env("NEXUS_REPAIR_TEMP", 0.2)
+    repair_model: str = _env("NEXUS_REPAIR_MODEL", "")       # default: same as NEXUS_MODEL
     llm_timeout_s: int = _env("NEXUS_LLM_TIMEOUT", 600)
 
     # --- data ---
     synthetic: bool = _env("NEXUS_SYNTHETIC", False)
     cache_days: float = _env("NEXUS_CACHE_DAYS", 3.0)      # set 9999 to always use cached prices
-    data_source: str = _env("NEXUS_DATA_SOURCE", "direct")   # "direct" (plain HTTPS) | "yfinance"
+    data_source: str = _env("NEXUS_DATA_SOURCE", "direct")
+    use_macro: bool = _env("NEXUS_MACRO", True)               # FRED macro panel passed as 2nd arg   # "direct" (plain HTTPS) | "yfinance"
     start_date: str = "2010-01-01"
     research_end: str = "2021-12-31"   # everything the loop sees
     # holdout (2022+) is touched ONCE per strategy, only after it passes research gates
@@ -59,7 +61,7 @@ class Config:
 
     # --- loop ---
     max_attempts: int = _env("NEXUS_MAX_ATTEMPTS", 4)       # v1 + up to 3 repairs
-    agents_enabled: tuple = ("M6", "M8", "M9", "M10", "M11")
+    agents_enabled: tuple = ("M6", "M8", "M9", "M10", "M11", "M12")
     cycle_sleep_s: float = _env("NEXUS_CYCLE_SLEEP", 2.0)
 
     # --- sandbox ---
@@ -69,7 +71,20 @@ class Config:
     lookahead_tol: float = 1e-6
 
     # --- backtest / gates (SLP) ---
-    cost_bps: float = _env("NEXUS_COST_BPS", 5.0)
+    cost_bps: float = _env("NEXUS_COST_BPS", 5.0)                  # per trade at 20% vol; scaled by asset vol
+    borrow_bps: float = _env("NEXUS_BORROW_BPS", 50.0)        # annual borrow fee on shorts
+    exec_lag: int = _env("NEXUS_EXEC_LAG", 1)                 # days between signal close and execution
+    max_turnover: float = _env("NEXUS_MAX_TURNOVER", 60.0)    # gross traded per year (x)
+    min_holding_days: float = _env("NEXUS_MIN_HOLD_DAYS", 3.0)
+    # --- book-level gates (Fix 5) ---
+    max_book_corr: float = _env("NEXUS_MAX_BOOK_CORR", 0.7)   # reject if this correlated with a book member
+    diversifier_min_sharpe: float = _env("NEXUS_DIV_MIN_SHARPE", 0.3)
+    min_book_improvement: float = _env("NEXUS_MIN_BOOK_IMPROVE", 0.05)  # book Sharpe uplift to admit a diversifier
+    # --- evolution (Fix 2) ---
+    evo_mutate: float = _env("NEXUS_EVO_MUTATE", 0.5)
+    evo_combine: float = _env("NEXUS_EVO_COMBINE", 0.3)
+    near_miss_sharpe: float = _env("NEXUS_NEAR_MISS_SHARPE", 0.3)
+    max_children_per_parent: int = _env("NEXUS_MAX_CHILDREN", 3)
     max_gross: float = _env("NEXUS_MAX_GROSS", 2.0)
     min_sharpe: float = _env("NEXUS_MIN_SHARPE", 0.6)
     min_dsr: float = _env("NEXUS_MIN_DSR", 0.5)

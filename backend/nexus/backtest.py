@@ -48,10 +48,20 @@ def deflated_sharpe(r: pd.Series, n_trials: int) -> float:
 def backtest(weights: pd.DataFrame, prices: pd.DataFrame, n_trials: int, start=None, cfg=CONFIG) -> dict:
     rets = prices.pct_change(fill_method=None).fillna(0.0)
     w = weights.reindex_like(prices).fillna(0.0)
-    held = w.shift(1).fillna(0.0)
+    # Execution realism: weights decided at close t are traded one day later (exec_lag) and then held,
+    # i.e. no fill at the close the signal was computed on.
+    held = w.shift(1 + cfg.exec_lag).fillna(0.0)
     gross_pnl = (held * rets).sum(axis=1)
-    turnover = (w - w.shift(1)).abs().sum(axis=1).fillna(0.0)
-    net = gross_pnl - turnover.shift(1).fillna(0.0) * cfg.cost_bps / 1e4
+    trades = (held - held.shift(1)).abs().fillna(0.0)
+    turnover = trades.sum(axis=1)
+    # Liquidity-scaled costs: base cost_bps for an asset at 20% vol, scaled by its trailing vol (wider
+    # spreads / more impact on volatile names), clipped to [0.5x, 3x].
+    vol = rets.rolling(63, min_periods=20).std().shift(1) * math.sqrt(TDAYS)
+    cost_bps = (cfg.cost_bps * (vol / 0.20).clip(0.5, 3.0)).fillna(cfg.cost_bps)
+    tcost = (trades * cost_bps / 1e4).sum(axis=1)
+    # Borrow cost on short positions, accrued daily.
+    borrow = held.clip(upper=0).abs().sum(axis=1) * cfg.borrow_bps / 1e4 / TDAYS
+    net = gross_pnl - tcost - borrow
 
     active = held.abs().sum(axis=1) > 0
     first = active.idxmax() if active.any() else net.index[0]
@@ -59,6 +69,7 @@ def backtest(weights: pd.DataFrame, prices: pd.DataFrame, n_trials: int, start=N
         first = max(first, pd.Timestamp(start))
     net = net.loc[first:]
     turnover = turnover.loc[first:]
+    cost_drag = (tcost + borrow).loc[first:]
     gross = held.abs().sum(axis=1).loc[first:]
     mkt = rets.mean(axis=1).loc[first:]  # equal-weight universe return
 
@@ -83,6 +94,9 @@ def backtest(weights: pd.DataFrame, prices: pd.DataFrame, n_trials: int, start=N
         "alpha_t": _clean(alpha_t),
         "turnover_ann": _clean(turnover.mean() * TDAYS),
         "avg_gross": _clean(gross.mean()),
+        "cost_drag_ann": _clean(cost_drag.mean() * TDAYS),
+        "holding_days": _clean(2 * gross.mean() / turnover.mean()) if turnover.mean() > 0 else None,
+        "exec_lag": int(cfg.exec_lag),
         "n_days": int(len(net)),
         "n_trials": int(n_trials),
         "start": str(net.index[0].date()),
@@ -101,6 +115,13 @@ def gate(stats: dict, cfg=CONFIG) -> dict | None:
     if s["maxdd"] is None or s["maxdd"] < cfg.max_drawdown:
         return {"type": "risk_limit", "line": None,
                 "message": f"RiskLimit: max drawdown {s['maxdd']} breaches {cfg.max_drawdown}"}
+    if (s.get("turnover_ann") or 0) > cfg.max_turnover:
+        return {"type": "risk_limit", "line": None,
+                "message": f"RiskLimit: turnover {s['turnover_ann']}x/yr > {cfg.max_turnover}x/yr (not tradeable "
+                           f"at scale; rebalance less often, e.g. qlib.hold_on_rebalance(w, 'W'))"}
+    if s.get("holding_days") is not None and s["holding_days"] < cfg.min_holding_days:
+        return {"type": "risk_limit", "line": None,
+                "message": f"RiskLimit: average holding period {s['holding_days']} days < {cfg.min_holding_days} days"}
     if (s["sharpe"] or 0) < cfg.min_sharpe:
         fails.append(f"Sharpe {s['sharpe']} < {cfg.min_sharpe}")
     if (s["dsr"] or 0) < cfg.min_dsr:

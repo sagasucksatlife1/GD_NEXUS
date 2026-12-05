@@ -107,6 +107,17 @@ export function DossierDetail({ id }) {
         </div>
         <h1 className="mono" style={{ fontSize: 22, fontWeight: 700, marginTop: 10, wordBreak: "break-word" }}>{prettyName(L)}</h1>
         <div className="mono muted" style={{ fontSize: 11, marginTop: 2 }}>{L.id} · created {time(L.created_at)}</div>
+        {(L.origin || L.admission || L.paper) && (
+          <div className="row-wrap" style={{ gap: 8, marginTop: 10 }}>
+            {L.origin?.mode === "mutate" && <Badge color="#c084fc">mutation of <Link to={`/terminal/dossiers/${L.origin.parent}`} style={{ color: "inherit", textDecoration: "underline" }}>{L.origin.parent}</Link>{L.origin.parent_sharpe != null ? ` (parent Sharpe ${num(L.origin.parent_sharpe)})` : ""}</Badge>}
+            {L.origin?.mode === "combine" && <Badge color="#38bdf8">combined with reference <Link to={`/terminal/dossiers/${L.origin.parent}`} style={{ color: "inherit", textDecoration: "underline" }}>{L.origin.parent}</Link></Badge>}
+            {L.origin?.mode === "replicate" && <Badge color="#a3e635">replicates: {L.origin.citation || L.origin.catalog_id}</Badge>}
+            {L.origin?.mode === "new" && <Badge color="#64748b">new idea</Badge>}
+            {L.admission?.as === "diversifier" && <Badge color="#10b981">admitted as diversifier: book Sharpe {num(L.admission.before)} → {num(L.admission.after)}</Badge>}
+            {L.admission?.corr != null && <Badge color="#64748b">max corr with book {num(L.admission.corr)}</Badge>}
+            {L.paper && <Badge color={L.paper.status === "live-ready" ? "#10b981" : "#f59e0b"}>paper {L.paper.status}: {L.paper.days}d since {L.paper.since}, Sharpe {num(L.paper.stats?.sharpe)}</Badge>}
+          </div>
+        )}
         <p className="prose" style={{ marginTop: 12 }}>{L.thesis}</p>
         {L.status === "DEAD" && <p className="mono" style={{ marginTop: 10, color: "#fca5a5", fontSize: 12.5 }}>Cause of death: {L.cause_of_death}</p>}
       </div>

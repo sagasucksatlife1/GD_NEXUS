@@ -38,7 +38,7 @@ export function derive(events = []) {
     const p = e.payload || {};
     let L = map.get(id);
     if (!L) {
-      L = { id, agent: e.agent, name: null, thesis: null, source: "agent", status: "IN_PROGRESS",
+      L = { id, agent: e.agent, name: null, thesis: null, source: "agent", status: "IN_PROGRESS", origin: null, admission: null, paper: null,
             versions: new Map(), events: [], created_at: e.timestamp, updated_at: e.timestamp,
             cause_of_death: null, lastEvent: null };
       map.set(id, L);
@@ -56,6 +56,10 @@ export function derive(events = []) {
         L.name = p.name || L.name;
         L.thesis = p.thesis || L.thesis;
         L.source = p.source || L.source;
+        if (e.version === 1 && p.mode) {
+          L.origin = { mode: p.mode, parent: p.parent || null, parent_sharpe: p.parent_sharpe ?? null,
+                       catalog_id: p.catalog_id || null, citation: p.citation || null, universe: p.universe || null };
+        }
         break;
       case "patch":
         V.code = p.code ?? V.code;
@@ -65,6 +69,7 @@ export function derive(events = []) {
         V.error = p.error || null;
         V.traceback = p.traceback || null;
         V.status = "REJECTED";
+        if (p.autofix) V.autofix = p.autofix;
         if (p.stats) { V.stats = p.stats; V.equity = p.equity || V.equity; }
         if (p.code && !V.code) V.code = p.code;
         rejects.push(e);
@@ -73,6 +78,7 @@ export function derive(events = []) {
         V.diagnosis = p.diagnosis || null;
         break;
       case "rebacktest":
+        if (p.autofix) V.autofix = p.autofix;
         V.stats = p.stats || null;
         V.equity = p.equity || null;
         if (V.status === "PENDING") V.status = "TESTED";
@@ -83,6 +89,8 @@ export function derive(events = []) {
           V.status = "PASSED";
           V.holdout = p.holdout || null;
           L.cause_of_death = null;
+          if (p.admitted_as) L.admission = { as: p.admitted_as, corr: p.book_corr ?? null, before: p.book_sharpe_before ?? null,
+                                             after: p.book_sharpe_after ?? null, standalone: p.standalone_failure || null };
         } else if (p.verdict === "DEAD") {
           L.status = "DEAD";
           V.status = "DEAD";
@@ -90,6 +98,9 @@ export function derive(events = []) {
           if (p.error && !V.error) V.error = p.error;
           L.cause_of_death = p.cause_of_death || p.error?.message || "Exhausted repair attempts";
         }
+        break;
+      case "paper":
+        L.paper = p;
         break;
       default:
         break;
